@@ -1,0 +1,86 @@
+# SPDX-License-Identifier: MIT
+---
+- name: Check Secure Boot state
+  ansible.builtin.command:
+    cmd: mokutil --sb-state
+  register: _drbd_install_sb_state
+  changed_when: false
+  failed_when: false
+
+- name: Queue the module signing certificate for enrollment
+  ansible.builtin.command:
+    argv:
+      - mokutil
+      - --import
+      - "{{ drbd_install_mok_certificate }}"
+    stdin: "{{ drbd_install_mok_password }}\n{{ drbd_install_mok_password }}"
+  when:
+    - _drbd_install_secure_boot | bool
+    - drbd_install_mok_certificate | length > 0
+    - drbd_install_mok_password | length > 0
+  register: _drbd_install_mok_import
+  changed_when:
+    - _drbd_install_mok_import.rc == 0
+    - "'SKIP' not in _drbd_install_mok_import.stdout"
+  failed_when: false
+  no_log: true
+
+- name: Check enrollment of the module signing certificate
+  ansible.builtin.command:
+    argv:
+      - mokutil
+      - --test-key
+      - "{{ drbd_install_mok_certificate }}"
+  when:
+    - _drbd_install_secure_boot | bool
+    - drbd_install_mok_certificate | length > 0
+  register: _drbd_install_mok_test
+  changed_when: false
+  failed_when: false
+
+- name: Fail when the module signing certificate waits for enrollment
+  ansible.builtin.fail:
+    msg: >-
+      Secure Boot is enabled and {{ drbd_install_mok_certificate }}, which signs the DRBD module,
+      is queued for enrollment.
+      Reboot the node, choose "Enroll MOK" on its console within 10 seconds and enter the password
+      of the request, then run the role again.
+      A boot that misses the prompt drops the request.
+      The module load failed with: {{ _drbd_install_load_error }}
+  when: _drbd_install_mok_state == 'queued'
+
+- name: Fail when the module signing certificate is not enrolled
+  ansible.builtin.fail:
+    msg: >-
+      Secure Boot is enabled and {{ drbd_install_mok_certificate }}, which signs the DRBD module,
+      is not enrolled, so the kernel refuses the module.
+      Set drbd_install_mok_password to have the role queue the certificate, or run
+      "mokutil --import {{ drbd_install_mok_certificate }}" on the node.
+      Then reboot, choose "Enroll MOK" on the console, enter the password and run the role again.
+      The module load failed with: {{ _drbd_install_load_error }}
+  when:
+    - _drbd_install_mok_state == 'missing'
+    - _drbd_install_mok_import is skipped
+
+- name: Fail when the module signing certificate cannot be queued
+  ansible.builtin.fail:
+    msg: >-
+      Secure Boot is enabled and {{ drbd_install_mok_certificate }}, which signs the DRBD module,
+      is not enrolled, so the kernel refuses the module.
+      Queuing it with "mokutil --import" failed:
+      {{ _drbd_install_mok_import.stderr | default('no message', true) | trim }}.
+      The module load failed with: {{ _drbd_install_load_error }}
+  when: _drbd_install_mok_state == 'missing'
+
+- name: Fail with the module load error
+  ansible.builtin.fail:
+    msg: >-
+      {{ [_drbd_install_load_error,
+          'Secure Boot is enabled.' if _drbd_install_secure_boot | bool else '',
+          ('mokutil --test-key ' ~ drbd_install_mok_certificate ~ ' said: ' ~ _drbd_install_mok_answer)
+          if _drbd_install_mok_test is not skipped else '']
+         | select | join(' ') }}
+  vars:
+    _drbd_install_mok_answer: >-
+      {{ [_drbd_install_mok_test.stdout | default(''), _drbd_install_mok_test.stderr | default('')]
+         | map('trim') | select | join(' ') }}

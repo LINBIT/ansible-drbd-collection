@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MIT
+---
+minor_changes:
+  - >-
+    drbd_install - when the DRBD module does not load on a node with Secure Boot enabled, the role
+    checks the module signing certificate with ``mokutil`` and fails with its state and the next step,
+    instead of only the ``modprobe`` error. The new ``drbd_install_mok_password`` makes the role queue
+    the certificate for enrollment, and ``drbd_install_mok_certificate`` names it: the LINBIT
+    certificate for a prebuilt module package, the DKMS certificate of the node for ``drbd-dkms``.

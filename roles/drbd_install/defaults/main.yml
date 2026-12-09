@@ -39,3 +39,18 @@ drbd_install_spaas: true
 
 # Mask drbd-graceful-shutdown.service - useful for Pacemaker
 drbd_install_mask_shutdown_service: false
+
+# One-time password for the Secure Boot enrollment request. Empty queues nothing
+drbd_install_mok_password: ""
+
+# Certificate that signs the installed module: LINBIT's for a prebuilt package, the DKMS key otherwise
+# Empty on the SUSE OS family, where the drbd-ueficert package queues its certificate itself
+drbd_install_mok_certificate: >-
+  {%- if ansible_facts['os_family'] | default('') | lower == 'suse' -%}
+  {%- elif not _drbd_install_dkms | bool -%}
+    /etc/pki/linbit/SECURE-BOOT-KEY-linbit.com.der
+  {%- elif ansible_facts['distribution'] | default('') | lower == 'ubuntu' -%}
+    /var/lib/shim-signed/mok/MOK.der
+  {%- else -%}
+    /var/lib/dkms/mok.pub
+  {%- endif -%}

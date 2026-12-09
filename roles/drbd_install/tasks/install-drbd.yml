@@ -102,28 +102,33 @@
         quiet: true
       when: "_drbd_module_package == 'drbd-dkms'"
 
-    - name: Load DRBD kernel module
-      community.general.modprobe:
-        name: drbd
-        state: present
+    - name: Load the DRBD 9 kernel module
+      block:
+        - name: Load DRBD kernel module
+          community.general.modprobe:
+            name: drbd
+            state: present
 
-    - name: Check loaded DRBD kernel module version
-      ansible.builtin.slurp:
-        src: /sys/module/drbd/version
-      register: _drbd_install_post_version
+        - name: Check loaded DRBD kernel module version
+          ansible.builtin.slurp:
+            src: /sys/module/drbd/version
+          register: _drbd_install_post_version
 
-    # If the in-tree 8.x module was already loaded, rmmod and reload to pick up 9.x.
-    - name: Unload DRBD 8.x kernel module
-      community.general.modprobe:
-        name: drbd
-        state: absent
-      when: (_drbd_install_post_version.content | b64decode | trim) is match('^8\.')
+        # If the in-tree 8.x module was already loaded, rmmod and reload to pick up 9.x.
+        - name: Unload DRBD 8.x kernel module
+          community.general.modprobe:
+            name: drbd
+            state: absent
+          when: (_drbd_install_post_version.content | b64decode | trim) is match('^8\.')
 
-    - name: Reload DRBD 9 kernel module
-      community.general.modprobe:
-        name: drbd
-        state: present
-      when: (_drbd_install_post_version.content | b64decode | trim) is match('^8\.')
+        - name: Reload DRBD 9 kernel module
+          community.general.modprobe:
+            name: drbd
+            state: present
+          when: (_drbd_install_post_version.content | b64decode | trim) is match('^8\.')
+      rescue:
+        - name: Explain a module that Secure Boot rejects
+          ansible.builtin.include_tasks: secure-boot.yml
 
     # Always check the version again for the final assert.
     - name: Verify DRBD kernel module version

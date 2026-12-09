@@ -126,3 +126,30 @@ argument_specs:
           - >-
             Pacemaker-managed stacks should set this to C(true) as Pacemaker
             is solely responsible for stopping DRBD on shutdown.
+      drbd_install_mok_password:
+        type: str
+        default: ""
+        no_log: true
+        description:
+          - >-
+            One-time password for the Secure Boot enrollment request of the certificate that signs the
+            DRBD module.
+          - >-
+            When the module does not load on a node with Secure Boot enabled and the certificate is not
+            enrolled, the role queues it with C(mokutil --import) and this password, then fails and asks
+            for a reboot.
+          - >-
+            The enrollment is confirmed with the password on the console of the node during that reboot,
+            after which a rerun of the role loads the module.
+          - Empty queues nothing. The role still fails with the state of the certificate.
+      drbd_install_mok_certificate:
+        type: str
+        description:
+          - Certificate, in DER format on the node, that the role checks and queues for enrollment.
+          - >-
+            Defaults to C(/etc/pki/linbit/SECURE-BOOT-KEY-linbit.com.der) for a prebuilt module package,
+            and for C(drbd-dkms) to the DKMS certificate of the node, C(/var/lib/shim-signed/mok/MOK.der)
+            on Ubuntu and C(/var/lib/dkms/mok.pub) elsewhere.
+          - >-
+            Defaults to empty on the SUSE OS family, where the C(drbd-ueficert) package queues its
+            certificate itself. Empty skips the check and O(drbd_install_mok_password).
