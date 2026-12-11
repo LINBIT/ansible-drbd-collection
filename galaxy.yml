@@ -17,7 +17,7 @@ tags:
 dependencies:
   ansible.posix: '*'
   community.general: '>=11.0.0'
-  linbit.common: '>=0.9.9'
+  linbit.common: '>=0.9.11'
 repository: https://github.com/LINBIT/ansible-drbd-collection
 documentation: https://github.com/LINBIT/ansible-drbd-collection
 homepage: https://linbit.com
