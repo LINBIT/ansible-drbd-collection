@@ -13,6 +13,10 @@ The role does the following on every node:
 The role only prepares the nodes.
 To turn TLS on for a resource, see [Turning TLS on](#turning-tls-on).
 
+> [!WARNING]
+> TLS encrypts every replication write, which costs CPU time and lowers replication throughput.
+> Turn it on only when replication crosses a network that you do not trust, and measure the effect on your workload first.
+
 ## Requirements
 
 - DRBD 9.2.6 or newer, the first release with TLS for the TCP transport.
