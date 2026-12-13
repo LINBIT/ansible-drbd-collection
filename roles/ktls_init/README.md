@@ -14,8 +14,10 @@ The role only prepares the nodes.
 To turn TLS on for a resource, see [Turning TLS on](#turning-tls-on).
 
 > [!WARNING]
-> TLS encrypts every replication write, which costs CPU time and lowers replication throughput.
-> Turn it on only when replication crosses a network that you do not trust, and measure the effect on your workload first.
+> TLS encrypts all DRBD network traffic, including replication writes, resyncs and the reads and writes of diskless clients.
+> This costs CPU time, lowers throughput and reduces IOPS.
+> Enable it only when necessary.
+> You can turn it on and off to measure the effect on your workloads.
 
 ## Requirements
 
