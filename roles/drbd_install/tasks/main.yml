@@ -5,7 +5,7 @@
     gather_subset:
       - "!all"
       - min
-  when: ansible_facts['os_family'] is not defined
+  when: ansible_facts['os_family'] is not defined or ansible_facts['kernel'] is not defined
 
 - name: Load OS family variables for drbd_install
   ansible.builtin.include_vars: "{{ role_path }}/vars/{{ ansible_facts['os_family'] | lower }}.yml"
@@ -57,6 +57,29 @@
       or drbd_install_package_state != 'present'
       or drbd_install_force_reconfigure | bool
   block:
+    # package_facts cannot tell which installed kernel package is running
+    - name: Find the package of the running kernel (SUSE)
+      ansible.builtin.command:  # noqa: command-instead-of-module
+        cmd: >-
+          rpm -qf --queryformat '%{NAME}\n'
+          /usr/lib/modules/{{ ansible_facts['kernel'] }}/vmlinuz /boot/vmlinuz-{{ ansible_facts['kernel'] }}
+      register: _drbd_install_kernel_package
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      when: ansible_facts['os_family'] | lower == 'suse'
+
+    - name: Assert the running kernel is not kernel-default-base (SUSE)
+      ansible.builtin.assert:
+        that: "'kernel-default-base' not in _drbd_install_kernel_package.stdout_lines | default([])"
+        fail_msg: >-
+          The running kernel {{ ansible_facts['kernel'] }} comes from kernel-default-base,
+          a trimmed kernel which cannot load the DRBD kernel module. Replace kernel-default-base
+          with kernel-default by running 'zypper install kernel-default -kernel-default-base',
+          reboot, and run the playbook again.
+        quiet: true
+      when: ansible_facts['os_family'] | lower == 'suse'
+
     - name: Unlock DRBD module package version
       ansible.builtin.include_tasks: "unlock-{{ ansible_facts['os_family'] | lower }}.yml"
       when: not _drbd_install_pin_installed

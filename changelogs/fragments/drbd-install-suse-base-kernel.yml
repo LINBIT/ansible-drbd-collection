@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MIT
+---
+bugfixes:
+  - >-
+    drbd_install - stop before installing DRBD on a SUSE host whose running kernel comes from
+    ``kernel-default-base``, the trimmed kernel of SUSE cloud images, with a message naming the
+    fix, instead of failing later with ``Module drbd not found``.

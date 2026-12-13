@@ -71,6 +71,12 @@ EPEL 9 and EPEL 10 do not package coccinelle, and EPEL 8 ships coccinelle 1.0.7,
 When the DKMS build fails, the role fails with the tail of the DKMS `make.log` so the cause, for example an unreachable `spaas.drbd.io`, is visible in the play output.
 Hosts that cannot reach `spaas.drbd.io` need a kernel that the shipped compat cache covers, or the prebuilt `kmod-drbd` package where LINBIT provides one.
 
+### The kernel-default-base kernel on the SUSE family
+
+Some SUSE cloud and minimal VM images, such as the openSUSE Leap 16.0 cloud image, run `kernel-default-base`: the same kernel build as `kernel-default` with only part of its modules.
+The DRBD kernel module package cannot load on it, so on the SUSE family the role stops before installing DRBD when the running kernel comes from `kernel-default-base`.
+Replace `kernel-default-base` with `kernel-default` by running `zypper install kernel-default -kernel-default-base`, which installs `kernel-default` and removes `kernel-default-base` in one transaction, then reboot and run the playbook again.
+
 ## Dependencies
 
 None.
