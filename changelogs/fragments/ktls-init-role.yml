@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MIT
+---
+minor_changes:
+  - >-
+    New ``ktls_init`` role - prepares DRBD nodes for TLS on the TCP transport. It loads the ``tls``
+    kernel module, installs ``ktls-utils``, installs a CA certificate and a node certificate, and
+    configures and starts ``tlshd``. By default it generates the CA and the node certificates on the
+    control node. It does not turn TLS on for any resource.

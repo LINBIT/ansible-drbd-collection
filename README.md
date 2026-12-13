@@ -38,6 +38,7 @@ See [using Ansible collections](https://docs.ansible.com/ansible/latest/collecti
 | Role | Description |
 |---|---|
 | [`drbd_install`](roles/drbd_install/README.md) | Install DRBD kernel module, userspace packages, and open replication firewall ports |
+| [`ktls_init`](roles/ktls_init/README.md) | Prepare DRBD nodes for TLS-encrypted replication: install `ktls-utils`, load the `tls` kernel module, and set up node certificates and `tlshd` |
 
 ## Licensing
 

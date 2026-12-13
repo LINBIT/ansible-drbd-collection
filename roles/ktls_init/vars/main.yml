@@ -1,0 +1,67 @@
+# SPDX-License-Identifier: MIT
+---
+_ktls_init_dir: /etc/tlshd.d
+_ktls_init_ca_name: DRBD kTLS CA
+_ktls_init_validity_days: 3650
+
+_ktls_init_own_certs: "{{ ktls_init_ca_cert | length > 0 }}"
+_ktls_init_node_local_dir: "{{ _ktls_init_ca_dir }}/{{ inventory_hostname }}"
+_ktls_init_ca_cert_src: "{{ ktls_init_ca_cert if _ktls_init_own_certs else _ktls_init_ca_dir ~ '/ca.crt' }}"
+_ktls_init_cert_src: "{{ ktls_init_cert if _ktls_init_own_certs else _ktls_init_node_local_dir ~ '/tls.crt' }}"
+_ktls_init_key_src: "{{ ktls_init_key if _ktls_init_own_certs else _ktls_init_node_local_dir ~ '/tls.key' }}"
+
+# An address that is not an IPv4 or IPv6 address, such as a host name in ansible_host, becomes a DNS name
+_ktls_init_san: >-
+  {%- set sans = ['DNS:' ~ ktls_init_peer_name] -%}
+  {%- for address in ktls_init_cert_ips -%}
+    {%- set entry = ('IP:' if address is match('^[0-9.]+$') or ':' in address else 'DNS:') ~ address -%}
+    {%- if entry not in sans -%}
+      {%- set _ = sans.append(entry) -%}
+    {%- endif -%}
+  {%- endfor -%}
+  {{ sans | join(',') }}
+
+# openssl prints IP: as "IP Address:", and IPv6 addresses uncompressed on some versions
+_ktls_init_cert_names_differ: >-
+  {%- set names = {'want': [], 'have': []} -%}
+  {%- set sources = {
+        'want': _ktls_init_san.split(','),
+        'have': (_ktls_init_cert_names.stdout_lines | default([]))[1:] | join(',') | split(',')} -%}
+  {%- for side, entries in sources.items() -%}
+    {%- for entry in entries | map('trim') | reject('equalto', '') -%}
+      {%- set kind, _sep, value = entry.partition(':') -%}
+      {%- if kind in ['IP', 'IP Address'] and ':' in value -%}
+        {%- set head, double, tail = value.partition('::') -%}
+        {%- set groups = [] -%}
+        {%- for group in (head.split(':') if head else []) + (['::'] if double else []) + (tail.split(':') if tail else []) -%}
+          {%- if group == '::' -%}
+            {%- set _ = groups.append(none) -%}
+          {%- elif '.' in group -%}
+            {%- set octets = group.split('.') | map('int') | list -%}
+            {%- set _ = groups.extend([octets[0] * 256 + octets[1], octets[2] * 256 + octets[3]]) -%}
+          {%- else -%}
+            {%- set _ = groups.append(group | int(base=16)) -%}
+          {%- endif -%}
+        {%- endfor -%}
+        {%- set expanded = [] -%}
+        {%- for group in groups -%}
+          {%- set _ = expanded.extend([0] * (9 - groups | length) if group is none else [group]) -%}
+        {%- endfor -%}
+        {%- set _ = names[side].append('IP:' ~ (expanded | join(':'))) -%}
+      {%- elif kind in ['IP', 'IP Address'] -%}
+        {%- set _ = names[side].append('IP:' ~ value) -%}
+      {%- else -%}
+        {%- set _ = names[side].append(entry) -%}
+      {%- endif -%}
+    {%- endfor -%}
+  {%- endfor -%}
+  {{ (names['want'] | unique | sort) != (names['have'] | unique | sort) }}
+
+_ktls_init_version: >-
+  {{ (ansible_facts['packages']['ktls-utils'] | first)['version']
+     | regex_replace('^[0-9]+:', '') | regex_replace('-.*$', '') }}
+
+# ktls-utils 1.3.0 moved the configuration file, and older versions read only /etc/tlshd.conf
+_ktls_init_new_config: "{{ _ktls_init_version is version('1.3.0', '>=') }}"
+_ktls_init_config_path: "{{ '/etc/tlshd/config' if _ktls_init_new_config else '/etc/tlshd.conf' }}"
+_ktls_init_unread_config_path: "{{ '/etc/tlshd.conf' if _ktls_init_new_config else '/etc/tlshd/config' }}"

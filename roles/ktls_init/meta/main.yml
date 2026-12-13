@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: MIT
+galaxy_info:
+  author: LINBIT
+  description: Prepare DRBD nodes for TLS with kTLS and the tlshd handshake daemon
+  company: LINBIT
+
+  license: MIT
+
+  platforms:
+    - name: Debian
+      versions:
+        - trixie
+    - name: Ubuntu
+      versions:
+        - noble
+        - resolute
+    - name: EL
+      versions:
+        - "9"
+        - "10"
+    # Also covers openSUSE Leap 16 (missing from ansible-lint schema list)
+    - name: SLES
+      versions:
+        - "16"
+
+  min_ansible_version: '2.16'
+
+  galaxy_tags:
+    - linbit
+    - drbd
+    - tls
+    - ktls
+    - replication
+
+dependencies: []

@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: MIT
+---
+argument_specs:
+  main:
+    short_description: Prepare DRBD nodes for TLS with kTLS and tlshd
+    description:
+      - Install C(ktls-utils) with its C(tlshd) handshake daemon, load the C(tls) kernel module,
+        install a CA certificate and a node certificate, and configure and start C(tlshd).
+      - The role only prepares the nodes. Turn TLS on for a resource with C(tls yes) in the DRBD
+        C(net) section, or with the LINSTOR property C(DrbdOptions/Net/tls).
+      - By default the role generates a CA on the control node in O(ktls_init_local_dir) and signs
+        a certificate for each node there. The CA key never leaves the control node. Reruns reuse
+        the CA and sign a new certificate only for a node that has none or whose names changed.
+      - Set O(ktls_init_ca_cert), O(ktls_init_cert) and O(ktls_init_key) to copy your own
+        certificates instead.
+      - The role writes C(/etc/tlshd/config) for C(ktls-utils) 1.3.0 and newer, and
+        C(/etc/tlshd.conf) for older versions, and removes the other file.
+      - With C(ktls-utils) older than 0.10 on the Debian OS family, the role also adds the CA to
+        the system truststore, because C(ktls-utils) 0.9 ignores C(x509.truststore).
+      - The role stops when the running kernel has no C(tls) module.
+    options:
+      ktls_init_local_dir:
+        type: path
+        default: "{{ inventory_dir }}/ktls"
+        description:
+          - Directory on the control node for the generated CA key, CA certificate, and a
+            subdirectory per node with its certificate and key.
+          - The default, next to the inventory, gives each inventory its own CA.
+          - The directory holds the CA private key. Keep it out of version control.
+          - Unused when O(ktls_init_ca_cert) is set.
+      ktls_init_ca_cert:
+        type: path
+        default: ""
+        description:
+          - Path on the control node of your own CA certificate.
+          - Set it together with O(ktls_init_cert) and O(ktls_init_key) to copy your own
+            certificates instead of generating them. The role fails when only some of them are set.
+      ktls_init_cert:
+        type: path
+        default: ""
+        description:
+          - Path on the control node of the certificate of this node, signed by O(ktls_init_ca_cert).
+          - Set it per host.
+          - The certificate needs O(ktls_init_peer_name) as a DNS subject alternative name, and
+            the extended key usages C(serverAuth) and C(clientAuth).
+      ktls_init_key:
+        type: path
+        default: ""
+        description:
+          - Path on the control node of the private key of O(ktls_init_cert).
+          - Set it per host. The role installs it with mode C(0600).
+      ktls_init_peer_name:
+        type: str
+        default: "{{ inventory_hostname }}"
+        description:
+          - DNS name in the generated node certificate.
+          - DRBD sends the peer's host name as the TLS peer name. With LINSTOR that is the
+            LINSTOR node name, which defaults to the inventory host name.
+      ktls_init_cert_ips:
+        type: list
+        elements: str
+        default:
+          - "{{ replication_ip | default(ansible_host | default(inventory_hostname)) }}"
+        description:
+          - IPv4 or IPv6 addresses in the generated node certificate.
+          - Defaults to C(replication_ip), then C(ansible_host), then C(inventory_hostname),
+            whichever is defined first.
+          - An entry that is not an IP address, such as a host name in C(ansible_host), goes into
+            the certificate as a DNS name.
+      ktls_init_debug:
+        type: bool
+        default: false
+        description:
+          - Add a C([debug]) section with C(loglevel=1) to the C(tlshd) configuration, so
+            C(tlshd) logs successful handshakes.

@@ -1,0 +1,246 @@
+# SPDX-License-Identifier: MIT
+---
+# Hosts from inventories in different directories would otherwise resolve different CA folders
+- name: Resolve the local kTLS directory once for all hosts
+  ansible.builtin.set_fact:
+    _ktls_init_ca_dir: "{{ ktls_init_local_dir }}"
+  run_once: true  # noqa: run-once[task]
+
+# The CA key never leaves the control node: only the CA certificate and each node's certificate and key go to the nodes
+- name: Create the local kTLS directory on the control node
+  ansible.builtin.file:
+    path: "{{ _ktls_init_ca_dir }}"
+    state: directory
+    mode: '0700'
+  run_once: true  # noqa: run-once[task]
+  delegate_to: localhost
+  become: false
+
+- name: Check for the CA key and certificate on the control node
+  ansible.builtin.stat:
+    path: "{{ _ktls_init_ca_dir }}/{{ item }}"
+  loop:
+    - ca.key
+    - ca.crt
+  register: _ktls_init_ca_files
+  run_once: true  # noqa: run-once[task]
+  delegate_to: localhost
+  become: false
+
+- name: Assert the CA certificate comes with its private key
+  ansible.builtin.assert:
+    that: >-
+      _ktls_init_ca_files.results[0].stat.exists or
+      not _ktls_init_ca_files.results[1].stat.exists
+    fail_msg: >-
+      {{ _ktls_init_ca_dir }}/ca.crt exists without its ca.key, so this control node
+      cannot sign node certificates. Copy ca.key from the control node that created it into
+      {{ _ktls_init_ca_dir }}, or set ktls_init_ca_cert, ktls_init_cert and ktls_init_key
+      to certificates signed elsewhere, and run the playbook again.
+    quiet: true
+  run_once: true  # noqa: run-once[task]
+
+# ec_param_enc must follow the curve option - LibreSSL (macOS) defaults to explicit params
+- name: Generate the CA private key
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - genpkey
+      - -algorithm
+      - EC
+      - -pkeyopt
+      - ec_paramgen_curve:secp384r1
+      - -pkeyopt
+      - ec_param_enc:named_curve
+      - -out
+      - "{{ _ktls_init_ca_dir }}/ca.key"
+    creates: "{{ _ktls_init_ca_dir }}/ca.key"
+  run_once: true  # noqa: run-once[task]
+  delegate_to: localhost
+  become: false
+
+- name: Generate the self-signed CA certificate
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - req
+      - -new
+      - -x509
+      - -key
+      - "{{ _ktls_init_ca_dir }}/ca.key"
+      - -out
+      - "{{ _ktls_init_ca_dir }}/ca.crt"
+      - -days
+      - "{{ _ktls_init_validity_days | string }}"
+      - -sha384
+      - -subj
+      - "/CN={{ _ktls_init_ca_name }}"
+      - -addext
+      - basicConstraints=critical,CA:TRUE,pathlen:0
+      - -addext
+      - keyUsage=critical,keyCertSign,cRLSign
+      - -addext
+      - subjectKeyIdentifier=hash
+    creates: "{{ _ktls_init_ca_dir }}/ca.crt"
+  run_once: true  # noqa: run-once[task]
+  delegate_to: localhost
+  become: false
+
+- name: Create the node directory on the control node
+  ansible.builtin.file:
+    path: "{{ _ktls_init_node_local_dir }}"
+    state: directory
+    mode: '0700'
+  delegate_to: localhost
+  become: false
+
+- name: Write the certificate extension file on the control node
+  ansible.builtin.copy:
+    content: |
+      [v3_node]
+      subjectAltName = {{ _ktls_init_san }}
+      basicConstraints = critical, CA:FALSE
+      keyUsage = critical, digitalSignature
+      extendedKeyUsage = serverAuth, clientAuth
+    dest: "{{ _ktls_init_node_local_dir }}/tls.cnf"
+    mode: '0600'
+  delegate_to: localhost
+  become: false
+
+- name: Generate the node private key on the control node
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - genpkey
+      - -algorithm
+      - EC
+      - -pkeyopt
+      - ec_paramgen_curve:prime256v1
+      - -pkeyopt
+      - ec_param_enc:named_curve
+      - -out
+      - "{{ _ktls_init_node_local_dir }}/tls.key"
+    creates: "{{ _ktls_init_node_local_dir }}/tls.key"
+  register: _ktls_init_node_key
+  delegate_to: localhost
+  become: false
+
+- name: Discard the node certificate when the node key is new
+  ansible.builtin.file:
+    path: "{{ _ktls_init_node_local_dir }}/tls.crt"
+    state: absent
+  when: _ktls_init_node_key is changed  # noqa: no-handler
+  delegate_to: localhost
+  become: false
+
+- name: Check for the node certificate on the control node
+  ansible.builtin.stat:
+    path: "{{ _ktls_init_node_local_dir }}/tls.crt"
+  register: _ktls_init_cert
+  delegate_to: localhost
+  become: false
+
+- name: Verify the node certificate against the CA certificate
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - verify
+      - -CAfile
+      - "{{ _ktls_init_ca_dir }}/ca.crt"
+      - "{{ _ktls_init_node_local_dir }}/tls.crt"
+  when: _ktls_init_cert.stat.exists
+  register: _ktls_init_cert_verify
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  delegate_to: localhost
+  become: false
+
+- name: Read the names in the node certificate
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - x509
+      - -noout
+      - -ext
+      - subjectAltName
+      - -in
+      - "{{ _ktls_init_node_local_dir }}/tls.crt"
+  when: _ktls_init_cert.stat.exists
+  register: _ktls_init_cert_names
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  delegate_to: localhost
+  become: false
+
+- name: Discard the node certificate when the CA did not sign it
+  ansible.builtin.file:
+    path: "{{ _ktls_init_node_local_dir }}/tls.crt"
+    state: absent
+  when:
+    - _ktls_init_cert.stat.exists
+    - _ktls_init_cert_verify.rc != 0
+  delegate_to: localhost
+  become: false
+
+- name: Discard the node certificate when its names changed
+  ansible.builtin.file:
+    path: "{{ _ktls_init_node_local_dir }}/tls.crt"
+    state: absent
+  when:
+    - _ktls_init_cert.stat.exists
+    - _ktls_init_cert_names_differ | bool
+  delegate_to: localhost
+  become: false
+
+- name: Generate the certificate signing request on the control node
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - req
+      - -new
+      - -key
+      - "{{ _ktls_init_node_local_dir }}/tls.key"
+      - -out
+      - "{{ _ktls_init_node_local_dir }}/tls.csr"
+      - -subj
+      - "/CN={{ ktls_init_peer_name }}"
+    creates: "{{ _ktls_init_node_local_dir }}/tls.crt"
+  delegate_to: localhost
+  become: false
+
+# One at a time, because every signature updates the CA serial file
+- name: Sign the node certificate with the CA on the control node
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - x509
+      - -req
+      - -in
+      - "{{ _ktls_init_node_local_dir }}/tls.csr"
+      - -CA
+      - "{{ _ktls_init_ca_dir }}/ca.crt"
+      - -CAkey
+      - "{{ _ktls_init_ca_dir }}/ca.key"
+      - -CAcreateserial
+      - -out
+      - "{{ _ktls_init_node_local_dir }}/tls.crt"
+      - -days
+      - "{{ _ktls_init_validity_days | string }}"
+      - -sha384
+      - -extfile
+      - "{{ _ktls_init_node_local_dir }}/tls.cnf"
+      - -extensions
+      - v3_node
+    creates: "{{ _ktls_init_node_local_dir }}/tls.crt"
+  delegate_to: localhost
+  become: false
+  throttle: 1
+
+- name: Remove the certificate signing request from the control node
+  ansible.builtin.file:
+    path: "{{ _ktls_init_node_local_dir }}/tls.csr"
+    state: absent
+  delegate_to: localhost
+  become: false

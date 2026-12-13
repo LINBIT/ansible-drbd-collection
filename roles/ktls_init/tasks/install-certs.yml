@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: MIT
+---
+- name: Create the tlshd certificate directory
+  ansible.builtin.file:
+    path: "{{ _ktls_init_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+# Check mode only simulates the generation, so the control node has no files to copy yet
+- name: Copy the CA certificate, node certificate and node key
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ _ktls_init_dir }}/{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  when: not ansible_check_mode or item.src is file
+  loop:
+    - { src: "{{ _ktls_init_ca_cert_src }}", dest: ca.crt, mode: '0644' }
+    - { src: "{{ _ktls_init_cert_src }}", dest: tls.crt, mode: '0644' }
+    - { src: "{{ _ktls_init_key_src }}", dest: tls.key, mode: '0600' }
+  loop_control:
+    label: "{{ item.dest }}"
+  diff: false
+  notify: restart_tlshd

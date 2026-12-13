@@ -1,6 +1,7 @@
 # AGENTS.md
 
 `linbit.drbd` installs the DRBD kernel module and userspace packages.
+`ktls_init` prepares DRBD nodes for TLS on the TCP transport.
 
 ## Dependencies
 
@@ -14,6 +15,12 @@ It depends on `linbit.common` for the `is_pve`, `is_uek` and `dkms_kernel_header
 - After the install it runs `dkms autoinstall` when `dkms status` shows no module, because the RPM scriptlets swallow build errors.
 - When the DKMS build fails on the Red Hat family, the role fails and shows the tail of `make.log`. On the Debian family, it installs `coccinelle` and reruns the install, so DKMS generates the compatibility patch with a local `spatch`.
 - Coccinelle 1.3 (Debian 13, Ubuntu 26.04) builds DRBD. Coccinelle 1.1.1 (Debian 12, Ubuntu 22.04 and 24.04) might not.
+
+### `ktls_init`
+
+- It generates the CA and node certificates on the control node with `openssl`, as `linbit.linstor.ssl_init` does, and the CA key never leaves the control node.
+- `ktls-utils` 1.3.0 and newer read `/etc/tlshd/config`, older versions only `/etc/tlshd.conf`, which wins when both exist. The role picks the file from `package_facts` and removes the other.
+- `ktls-utils` 0.9 (Ubuntu 24.04) ignores `x509.truststore`, so for versions older than 0.10 on the Debian OS family the role also adds the CA to the system truststore.
 
 ## Conventions
 

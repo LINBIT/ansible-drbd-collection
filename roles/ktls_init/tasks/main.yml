@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: MIT
+---
+- name: Gather OS facts for ktls_init
+  ansible.builtin.setup:
+    gather_subset:
+      - "!all"
+      - min
+  when: ansible_facts['os_family'] is not defined or ansible_facts['kernel'] is not defined
+
+- name: Assert the own certificate files come as a set
+  ansible.builtin.assert:
+    that:
+      - (ktls_init_cert | length > 0) == _ktls_init_own_certs
+      - (ktls_init_key | length > 0) == _ktls_init_own_certs
+    fail_msg: >-
+      Set ktls_init_ca_cert, ktls_init_cert and ktls_init_key together to use your own
+      certificates, or leave all three empty to let the role generate them.
+    quiet: true
+
+# With -i host1,host2 the inventory has no directory, and the default renders as None/ktls
+- name: Assert the local kTLS directory resolves
+  ansible.builtin.assert:
+    that: >-
+      inventory_dir | default(none) | string != 'None' or
+      ktls_init_local_dir | default('None/ktls') != 'None/ktls'
+    fail_msg: >-
+      The inventory has no directory, so the default ktls_init_local_dir next to the
+      inventory does not resolve. Set ktls_init_local_dir to the control node directory
+      for the generated CA and node certificates.
+    quiet: true
+  when: not _ktls_init_own_certs
+
+- name: Load the tls kernel module
+  ansible.builtin.include_tasks: load-tls-module.yml
+
+- name: Install ktls-utils
+  ansible.builtin.package:
+    name: ktls-utils
+    state: present
+  register: _ktls_init_package
+  until: _ktls_init_package is succeeded
+  retries: 3
+
+- name: Gather installed package versions
+  ansible.builtin.package_facts:
+
+- name: Generate the CA and the node certificate on the control node
+  ansible.builtin.include_tasks: generate-certs.yml
+  when: not _ktls_init_own_certs
+
+- name: Install the certificates
+  ansible.builtin.include_tasks: install-certs.yml
+
+# Nothing is installed in check mode, so there is no ktls-utils version to read
+- name: Configure tlshd
+  ansible.builtin.include_tasks: configure-tlshd.yml
+  when: not (ansible_check_mode and _ktls_init_package is changed)
+
+- name: Flush handlers for ktls_init
+  ansible.builtin.meta: flush_handlers

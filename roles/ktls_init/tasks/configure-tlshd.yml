@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: MIT
+---
+- name: Create the tlshd configuration directory
+  ansible.builtin.file:
+    path: /etc/tlshd
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+  when: _ktls_init_new_config | bool
+
+- name: Write the tlshd configuration
+  ansible.builtin.template:
+    src: tlshd.conf.j2
+    dest: "{{ _ktls_init_config_path }}"
+    owner: root
+    group: root
+    mode: '0644'
+  notify: restart_tlshd
+
+# When both files exist, tlshd reads /etc/tlshd.conf
+- name: Remove the tlshd configuration file this version does not read
+  ansible.builtin.file:
+    path: "{{ _ktls_init_unread_config_path }}"
+    state: absent
+  notify: restart_tlshd
+
+# ktls-utils 0.9 ignores x509.truststore and checks peers against the system truststore
+- name: Add the CA to the system truststore for ktls-utils older than 0.10 (Debian)
+  when:
+    - _ktls_init_version is version('0.10', '<')
+    - ansible_facts['os_family'] | lower == 'debian'
+    - not ansible_check_mode or _ktls_init_ca_cert_src is file
+  block:
+    - name: Copy the CA certificate to the system trust directory (Debian)
+      ansible.builtin.copy:
+        src: "{{ _ktls_init_ca_cert_src }}"
+        dest: /usr/local/share/ca-certificates/drbd-ktls-ca.crt
+        owner: root
+        group: root
+        mode: '0644'
+      register: _ktls_init_system_ca
+
+    - name: Update the system CA certificates (Debian)
+      ansible.builtin.command:
+        cmd: update-ca-certificates
+      when: _ktls_init_system_ca is changed  # noqa: no-handler
+      changed_when: true
+      notify: restart_tlshd
+
+- name: Remove the CA from the system truststore for ktls-utils 0.10 and newer (Debian)
+  when:
+    - _ktls_init_version is version('0.10', '>=')
+    - ansible_facts['os_family'] | lower == 'debian'
+  block:
+    - name: Remove the CA certificate from the system trust directory (Debian)
+      ansible.builtin.file:
+        path: /usr/local/share/ca-certificates/drbd-ktls-ca.crt
+        state: absent
+      register: _ktls_init_system_ca_removed
+
+    - name: Update the system CA certificates after the removal (Debian)
+      ansible.builtin.command:
+        cmd: update-ca-certificates
+      when: _ktls_init_system_ca_removed is changed  # noqa: no-handler
+      changed_when: true
+      notify: restart_tlshd
+
+- name: Enable and start tlshd
+  ansible.builtin.systemd_service:
+    name: tlshd.service
+    enabled: true
+    state: started

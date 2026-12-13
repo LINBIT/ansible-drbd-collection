@@ -1,0 +1,16 @@
+{# SPDX-License-Identifier: MIT #}
+# {{ ansible_managed }}
+{% if ktls_init_debug | bool %}
+[debug]
+loglevel=1
+
+{% endif %}
+[authenticate.client]
+x509.certificate={{ _ktls_init_dir }}/tls.crt
+x509.private_key={{ _ktls_init_dir }}/tls.key
+x509.truststore={{ _ktls_init_dir }}/ca.crt
+
+[authenticate.server]
+x509.certificate={{ _ktls_init_dir }}/tls.crt
+x509.private_key={{ _ktls_init_dir }}/tls.key
+x509.truststore={{ _ktls_init_dir }}/ca.crt

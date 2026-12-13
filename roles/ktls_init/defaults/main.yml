@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: MIT
+---
+ktls_init_local_dir: "{{ inventory_dir }}/ktls"
+
+ktls_init_ca_cert: ""
+ktls_init_cert: ""
+ktls_init_key: ""
+
+# DRBD sends the LINSTOR node name, which defaults to the inventory host name, as the TLS peer name
+ktls_init_peer_name: "{{ inventory_hostname }}"
+
+ktls_init_cert_ips:
+  - "{{ replication_ip | default(ansible_host | default(inventory_hostname)) }}"
+
+ktls_init_debug: false
