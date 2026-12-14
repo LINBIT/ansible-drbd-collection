@@ -14,7 +14,7 @@ None.
 |---|---|---|
 | `drbd_install_package_state` | `present` | Package state: `latest` installs or upgrades, `present` installs only |
 | `drbd_install_module_version` | `""` | Pin the DRBD module package to a version, for example `9.2.17`; also locks it against upgrades |
-| `drbd_install_force_dkms` | `true` on the Debian OS family, `false` on the Red Hat OS family, `true` on Oracle Linux 9+ | Build the module with `drbd-dkms` instead of installing a prebuilt module package: `kmod-drbd` on the Red Hat OS family (see [DKMS on the Red Hat family](#dkms-on-the-red-hat-family)), `drbd-module-<kernel>` on Debian and Ubuntu (see [Prebuilt modules on Debian and Ubuntu](#prebuilt-modules-on-debian-and-ubuntu)); Proxmox VE always uses DKMS |
+| `drbd_install_force_dkms` | `true` on the Debian OS family, `false` on the Red Hat and SUSE OS families, `true` on Oracle Linux 9+ | Build the module with `drbd-dkms` instead of installing a prebuilt module package: `kmod-drbd` on the Red Hat OS family (see [DKMS on the Red Hat family](#dkms-on-the-red-hat-family)), `drbd-kmp-default` on the SUSE OS family, `drbd-module-<kernel>` on Debian and Ubuntu (see [Prebuilt modules on Debian and Ubuntu](#prebuilt-modules-on-debian-and-ubuntu)); Proxmox VE always uses DKMS |
 | `drbd_install_drbdproxy` | `false` | Optionally install DRBD Proxy alongside the DRBD stack |
 | `drbd_install_spaas` | `true` | Let the DKMS build fetch compat patches from `spaas.drbd.io`; set `false` on air-gapped hosts so the build fails fast into the local `spatch` fallback |
 | `drbd_install_firewall_rules` | `true` | Manage firewall rules for DRBD ports; set `false` to skip |

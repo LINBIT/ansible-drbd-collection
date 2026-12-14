@@ -1,11 +1,22 @@
 # SPDX-License-Identifier: MIT
 ---
-drbd_install_packages:
+drbd_install_kmod_packages:
   - drbd # needs 'zypper in --no-recommends drbd'
   - drbd-kmp-default
   - drbd-ueficert
   - drbd-utils
   - "{{ _drbd_install_proxy }}"
 
-_drbd_module_package: drbd-kmp-default
+# dkms requires kernel-syms, which brings the kernel headers
+drbd_install_dkms_packages:
+  - drbd
+  - drbd-dkms
+  - dkms
+  - drbd-utils
+  - "{{ _drbd_install_proxy }}"
+
+drbd_install_packages: >-
+  {{ drbd_install_dkms_packages if drbd_install_force_dkms | bool else drbd_install_kmod_packages }}
+
+_drbd_module_package: "{{ 'drbd-dkms' if drbd_install_force_dkms | bool else 'drbd-kmp-default' }}"
 _drbd_install_drbdadm_path: /usr/sbin/drbdadm

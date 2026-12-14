@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: MIT
+---
+minor_changes:
+  - >-
+    drbd_install - DKMS is now possible on the SUSE OS family by setting ``drbd_install_force_dkms``.
