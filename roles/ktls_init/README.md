@@ -17,7 +17,7 @@ To turn TLS on for a resource, see [Turning TLS on](#turning-tls-on).
 > TLS encrypts all DRBD network traffic, including replication writes, resyncs and the reads and writes of diskless clients.
 > This costs CPU time, lowers throughput and reduces IOPS.
 > Enable it only when necessary.
-> You can turn it on and off to measure the effect on your workloads.
+> Toggling TLS on an existing resource currently requires a manual reconnect of all its connections: run `drbdadm disconnect <resource>` on every node that holds the resource, then `linstor node reconnect` for those nodes.
 
 ## Requirements
 
