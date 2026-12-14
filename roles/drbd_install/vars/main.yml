@@ -8,14 +8,3 @@ _drbd_install_proxy: "{{ 'drbd-proxy' if drbd_install_drbdproxy | bool else '' }
 
 # The Proxmox VE repositories carry no prebuilt module package
 _drbd_install_dkms: "{{ drbd_install_force_dkms | bool or ansible_facts | linbit.common.is_pve }}"
-
-_drbd_install_secure_boot: >-
-  {{ 'SecureBoot enabled' in (_drbd_install_sb_state.stdout | default(''))
-     and 'validation is disabled' not in (_drbd_install_sb_state.stdout | default('')) }}
-
-_drbd_install_mok_state: >-
-  {{ 'queued' if 'is already in the enrollment request' in (_drbd_install_mok_test.stdout | default(''))
-     else 'missing' if 'is not enrolled' in (_drbd_install_mok_test.stdout | default(''))
-     else 'other' }}
-
-_drbd_install_load_error: "{{ ansible_failed_result.msg | default('The DRBD kernel module did not load', true) | trim }}"

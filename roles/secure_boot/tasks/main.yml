@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: MIT
+---
+- name: Gather OS facts for secure_boot
+  ansible.builtin.setup:
+    gather_subset:
+      - "!all"
+      - min
+  when:
+    - secure_boot_enroll | bool
+    - ansible_facts['os_family'] is not defined or ansible_facts['hostname'] is not defined
+
+- name: Read the Secure Boot state from the firmware
+  ansible.builtin.command:
+    cmd: od -An -tu1 -j4 -N1 {{ _secure_boot_efivar }}
+  when: secure_boot_enroll | bool
+  register: _secure_boot_efivar_value
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Check and enroll the DRBD module signing key
+  ansible.builtin.include_tasks: enroll.yml
+  when:
+    - secure_boot_enroll | bool
+    - not ansible_check_mode
+    - _secure_boot_efivar_value.stdout | default('') | trim == '1'

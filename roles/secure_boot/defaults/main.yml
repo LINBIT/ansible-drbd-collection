@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: MIT
+---
+# One-time password for the enrollment request, typed at the console. Empty queues nothing
+# Letters only, so it types the same on US, German and French console keyboards
+secure_boot_mok_password: linbit
+
+# Seconds the console prompt waits for a key press at the next boot, -1 waits with no limit
+secure_boot_mok_timeout: 60
+
+# Enroll the key DKMS signs its modules with, instead of the LINBIT certificate of the prebuilt packages
+secure_boot_dkms: false
+
+# Set false to skip the role entirely, also where another role calls it, such as drbd_install
+secure_boot_enroll: true

@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: MIT
+---
+_secure_boot_efivar: /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c
+
+_secure_boot_linbit_certificate: /etc/pki/linbit/linbit-module-signing.der
+
+# Ubuntu's DKMS signs with the key of shim-signed, the other DKMS releases with a key of their own
+_secure_boot_ubuntu: "{{ ansible_facts['distribution'] | lower == 'ubuntu' }}"
+_secure_boot_dkms_key: "{{ '/var/lib/shim-signed/mok/MOK.priv' if _secure_boot_ubuntu | bool else '/var/lib/dkms/mok.key' }}"
+_secure_boot_dkms_certificate: "{{ '/var/lib/shim-signed/mok/MOK.der' if _secure_boot_ubuntu | bool else '/var/lib/dkms/mok.pub' }}"
+
+_secure_boot_certificate: "{{ _secure_boot_dkms_certificate if secure_boot_dkms | bool else _secure_boot_linbit_certificate }}"
+
+_secure_boot_enforced: >-
+  {{ 'SecureBoot enabled' in (_secure_boot_sb_state.stdout | default(''))
+     and 'validation is disabled' not in (_secure_boot_sb_state.stdout | default('')) }}
+
+_secure_boot_state: >-
+  {{ 'queued' if 'is already in the enrollment request' in (_secure_boot_test.stdout | default(''))
+     else 'enrolled' if 'is already enrolled' in (_secure_boot_test.stdout | default(''))
+     else 'missing' }}

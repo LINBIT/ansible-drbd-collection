@@ -22,8 +22,6 @@ None.
 | `drbd_install_firewall_ports` | `7000-8000/tcp` | Ports to open in firewalld or UFW for DRBD replication |
 | `drbd_install_force_reconfigure` | `false` | Force the install and configure block to rerun when DRBD 9 is present, reapplying the firewall, module, and package lock state |
 | `drbd_install_mask_shutdown_service` | `false` | Mask `drbd-graceful-shutdown.service`; set `true` for Pacemaker-managed stacks |
-| `drbd_install_mok_password` | `""` | One-time password for the Secure Boot enrollment request that the role queues when the kernel rejects the DRBD module; empty queues nothing (see [Secure Boot](#secure-boot)) |
-| `drbd_install_mok_certificate` | certificate that signs the installed module | Certificate the role checks and queues: the LINBIT certificate for a prebuilt module package, the DKMS certificate of the node for `drbd-dkms`; empty on the SUSE OS family |
 
 See `defaults/main.yml` and `vars/` for additional variables.
 
@@ -41,11 +39,10 @@ Debian 13 packages coccinelle 1.3, which builds DRBD. Older releases ship coccin
 
 ### Prebuilt modules on Debian and Ubuntu
 
-The LINBIT customer repository ships a prebuilt, LINBIT-signed module package per kernel release, named `drbd-module-<kernel>` after `uname -r`, for Debian and Ubuntu on amd64 and arm64.
+The LINBIT customer repository ships a prebuilt module package per kernel release, named `drbd-module-<kernel>` after `uname -r`, for Debian and Ubuntu on amd64 and arm64.
 Set `drbd_install_force_dkms: false` to install it instead of `drbd-dkms`.
 The role then skips the kernel headers, the `spatch` fallback and the DKMS checks, and pins, holds and verifies the module package the same way it does `drbd-dkms`.
 The package depends on `drbd-ueficert`, which installs the LINBIT Secure Boot certificate.
-See [Secure Boot](#secure-boot) for enrolling it.
 
 > [!IMPORTANT]
 > A prebuilt module covers only the running kernel, and there is no package that follows kernel upgrades.
@@ -81,29 +78,11 @@ Replace `kernel-default-base` with `kernel-default` by running `zypper install k
 
 ### Secure Boot
 
-With Secure Boot enabled, the kernel loads only modules signed with a certificate it trusts.
-The prebuilt module packages are signed with the LINBIT certificate, which `kmod-drbd` and `drbd-ueficert` install as `/etc/pki/linbit/SECURE-BOOT-KEY-linbit.com.der`.
-DKMS signs the modules it builds with a key of the node, whose certificate is `/var/lib/shim-signed/mok/MOK.der` on Ubuntu and `/var/lib/dkms/mok.pub` elsewhere.
-The kernel trusts neither until the certificate is enrolled as a Machine Owner Key (MOK), and the enrollment has to be confirmed on the console of the node while it boots.
-
-When the module does not load on a node with Secure Boot enabled, the role checks the certificate with `mokutil` and fails with the state of the certificate and the next step.
-Set `drbd_install_mok_password` to have the role queue the certificate for enrollment as well:
-
-1. Run the role with `drbd_install_mok_password` set. It installs the packages, queues the certificate and fails with "queued for enrollment".
-1. Reboot the node. On its console, press a key within 10 seconds, choose "Enroll MOK", "Continue" and "Yes", and enter the password.
-1. Run the role again. The module loads and the role completes.
-
-> [!IMPORTANT]
-> A boot that passes the 10 second prompt without a key press drops the request.
-> Run the role again to queue the certificate once more.
-
-The role does not reboot the node.
-The password protects only this request, and the console usually has a US keyboard layout, so use letters and digits.
-A request that is already queued keeps the password it was queued with.
-The LINBIT certificate is enrolled once per node and covers later module packages and kernel updates.
-Without the variable, queue the certificate with `mokutil --import` on the node.
-
-On the SUSE OS family, the `drbd-ueficert` package queues its certificate with the root password as the request password, so `drbd_install_mok_certificate` is empty and the role reports only that Secure Boot is enabled.
+On a node with Secure Boot enabled, the role runs [`linbit.drbd.secure_boot`](../secure_boot/README.md) before it installs anything.
+It enrolls the key that signs the module, the LINBIT certificate for a prebuilt package or the key of the node for `drbd-dkms`, and stops until the enrollment is confirmed on the console.
+On every later run, the enrolled key makes the check a no-op.
+Set `secure_boot_mok_password` to choose the enrollment request password. The default is `linbit`.
+Set `secure_boot_enroll: false` to skip the check, for nodes whose module signing key you manage yourself.
 
 ## Dependencies
 
@@ -150,20 +129,6 @@ Install the prebuilt module package for the running kernel on Debian or Ubuntu, 
       vars:
         drbd_install_force_dkms: false
         drbd_install_module_version: '9.3.3'
-```
-
-Install DRBD on nodes with Secure Boot enabled, and queue the module signing certificate for enrollment:
-
-```yaml
-- name: Install DRBD with Secure Boot enabled
-  hosts: all
-  any_errors_fatal: true
-  become: true
-  tasks:
-    - ansible.builtin.import_role:
-        name: linbit.drbd.drbd_install
-      vars:
-        drbd_install_mok_password: "{{ vault_drbd_mok_password }}"
 ```
 
 ## License

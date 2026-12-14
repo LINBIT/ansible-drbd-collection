@@ -63,11 +63,11 @@
         cmd: >-
           rpm -qf --queryformat '%{NAME}\n'
           /usr/lib/modules/{{ ansible_facts['kernel'] }}/vmlinuz /boot/vmlinuz-{{ ansible_facts['kernel'] }}
+      when: ansible_facts['os_family'] | lower == 'suse'
       register: _drbd_install_kernel_package
       changed_when: false
       failed_when: false
       check_mode: false
-      when: ansible_facts['os_family'] | lower == 'suse'
 
     - name: Assert the running kernel is not kernel-default-base (SUSE)
       ansible.builtin.assert:
@@ -79,6 +79,9 @@
           reboot, and run the playbook again.
         quiet: true
       when: ansible_facts['os_family'] | lower == 'suse'
+
+    - name: Check and enroll the DRBD module signing key on nodes with Secure Boot
+      ansible.builtin.include_tasks: secure-boot.yml
 
     - name: Unlock DRBD module package version
       ansible.builtin.include_tasks: "unlock-{{ ansible_facts['os_family'] | lower }}.yml"

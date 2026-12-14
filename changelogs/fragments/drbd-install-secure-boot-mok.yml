@@ -2,8 +2,12 @@
 ---
 minor_changes:
   - >-
-    drbd_install - when the DRBD module does not load on a node with Secure Boot enabled, the role
-    checks the module signing certificate with ``mokutil`` and fails with its state and the next step,
-    instead of only the ``modprobe`` error. The new ``drbd_install_mok_password`` makes the role queue
-    the certificate for enrollment, and ``drbd_install_mok_certificate`` names it: the LINBIT
-    certificate for a prebuilt module package, the DKMS certificate of the node for ``drbd-dkms``.
+    New ``secure_boot`` role - on a node with Secure Boot enabled, it enrolls the key that signs the
+    DRBD kernel module as a Machine Owner Key before DRBD is installed. It ships the LINBIT certificate
+    of the prebuilt packages, and for DKMS creates the key of the node when there is none. It queues a
+    certificate that is not enrolled with ``secure_boot_mok_password``, a one-time password typed at
+    the console, ``linbit`` by default, and stops until the enrollment is confirmed. With an
+    enrolled certificate, the role does nothing.
+  - >-
+    drbd_install - runs the ``secure_boot`` role before every install, so on a node with Secure Boot
+    the DRBD module loads at the first try instead of failing with ``Key was rejected by service``.

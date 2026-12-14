@@ -1,0 +1,132 @@
+# SPDX-License-Identifier: MIT
+---
+- name: Install mokutil
+  ansible.builtin.package:
+    name: mokutil
+    state: present
+  register: _secure_boot_mokutil
+  until: _secure_boot_mokutil is succeeded
+  retries: 3
+
+- name: Check Secure Boot state
+  ansible.builtin.command:
+    cmd: mokutil --sb-state
+  register: _secure_boot_sb_state
+  changed_when: false
+  check_mode: false
+
+- name: Create the directory of the module signing certificate
+  ansible.builtin.file:
+    path: "{{ _secure_boot_certificate | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+  when: _secure_boot_enforced | bool
+
+- name: Copy the LINBIT module signing certificate
+  ansible.builtin.copy:
+    src: linbit-module-signing.der
+    dest: "{{ _secure_boot_linbit_certificate }}"
+    owner: root
+    group: root
+    mode: '0644'
+  when:
+    - _secure_boot_enforced | bool
+    - not secure_boot_dkms | bool
+
+- name: Check for the DKMS module signing key
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  when:
+    - _secure_boot_enforced | bool
+    - secure_boot_dkms | bool
+  loop:
+    - "{{ _secure_boot_dkms_key }}"
+    - "{{ _secure_boot_dkms_certificate }}"
+  register: _secure_boot_dkms_files
+
+# DKMS signs with this key when it exists, so the module it builds loads at the first try
+- name: Create the DKMS module signing key
+  ansible.builtin.command:
+    cmd: >-
+      openssl req -new -x509 -nodes -newkey rsa:2048 -days 36500
+      -subj '/CN={{ ansible_facts['hostname'] }} DKMS module signing key/'
+      -addext extendedKeyUsage=codeSigning
+      -keyout {{ _secure_boot_dkms_key }}
+      -outform DER -out {{ _secure_boot_dkms_certificate }}
+  when:
+    - _secure_boot_enforced | bool
+    - secure_boot_dkms | bool
+    - _secure_boot_dkms_files.results | rejectattr('stat.exists') | list | length > 0
+  changed_when: true
+
+- name: Restrict the DKMS module signing key to root
+  ansible.builtin.file:
+    path: "{{ _secure_boot_dkms_key }}"
+    owner: root
+    group: root
+    mode: '0600'
+  when:
+    - _secure_boot_enforced | bool
+    - secure_boot_dkms | bool
+
+- name: Check enrollment of the module signing certificate
+  ansible.builtin.command:
+    cmd: mokutil --test-key {{ _secure_boot_certificate }}
+  when: _secure_boot_enforced | bool
+  register: _secure_boot_test
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Queue the module signing certificate for enrollment
+  ansible.builtin.command:
+    cmd: mokutil --import {{ _secure_boot_certificate }}
+    stdin: "{{ secure_boot_mok_password | string }}\n{{ secure_boot_mok_password | string }}"
+  when:
+    - _secure_boot_enforced | bool
+    - _secure_boot_state == 'missing'
+    - secure_boot_mok_password | string | length > 0
+  register: _secure_boot_import
+  changed_when: _secure_boot_import.rc == 0
+  failed_when: false
+  no_log: true
+
+- name: Set how long the console prompt waits at the next boot
+  ansible.builtin.command:
+    cmd: mokutil --timeout {{ secure_boot_mok_timeout }}
+  when:
+    - _secure_boot_enforced | bool
+    - _secure_boot_state == 'queued' or (_secure_boot_import is not skipped and _secure_boot_import.rc == 0)
+  changed_when: true
+
+- name: Fail when the module signing certificate waits for enrollment
+  ansible.builtin.fail:
+    msg: >-
+      Action required: Secure Boot is enabled and the key that signs the DRBD module,
+      {{ _secure_boot_certificate }}, is queued for enrollment.
+      1. Reboot the node.
+      2. On its console, press a key {{ 'at the prompt' if secure_boot_mok_timeout | int < 0 else 'within ' ~ secure_boot_mok_timeout ~ ' seconds' }},
+      then choose "Enroll MOK", "Continue" and "Yes".
+      3. Enter the password from secure_boot_mok_password, linbit by default, and choose "Reboot".
+      Then run the playbook again. A boot that misses the prompt drops the request.
+  when:
+    - _secure_boot_enforced | bool
+    - _secure_boot_state == 'queued' or (_secure_boot_import is not skipped and _secure_boot_import.rc == 0)
+
+- name: Fail when the module signing certificate is not enrolled
+  ansible.builtin.fail:
+    msg: >-
+      Secure Boot is enabled and {{ _secure_boot_certificate }}, which signs the DRBD module, is not
+      enrolled, so the kernel would refuse the module.
+      {{ ('Queuing it with "mokutil --import" failed: '
+          ~ (_secure_boot_import.stderr | default('no message', true) | trim) ~ '.')
+         if _secure_boot_import is not skipped
+         else 'Set secure_boot_mok_password to have the role queue it, or run "mokutil --import '
+              ~ _secure_boot_certificate ~ '" on the node.' }}
+      Then reboot the node, press a key at the console prompt, select "Enroll MOK", "Continue" and "Yes",
+      enter the password, select "Reboot", and run the playbook again.
+  when:
+    - _secure_boot_enforced | bool
+    - _secure_boot_state == 'missing'

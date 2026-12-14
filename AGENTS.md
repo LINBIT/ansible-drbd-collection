@@ -1,7 +1,14 @@
 # AGENTS.md
 
 `linbit.drbd` installs the DRBD kernel module and userspace packages.
+The `secure_boot` role enrolls the key that signs the DRBD module on nodes with Secure Boot.
 `ktls_init` prepares DRBD nodes for TLS on the TCP transport.
+
+> [!IMPORTANT]
+> With UEFI Secure Boot enabled, the kernel loads the DRBD module only if its signing key is enrolled as a Machine Owner Key (MOK).
+> Otherwise, it rejects the module with `Key was rejected by service`.
+> Enrolling the key requires a reboot and confirmation by a person at the console of the node, so the process cannot be fully automated.
+> The `secure_boot` role queues the key and stops until someone completes the enrollment.
 
 ## Dependencies
 
@@ -15,6 +22,13 @@ It depends on `linbit.common` for the `is_pve`, `is_uek` and `dkms_kernel_header
 - After the install it runs `dkms autoinstall` when `dkms status` shows no module, because the RPM scriptlets swallow build errors.
 - When the DKMS build fails on the Red Hat family, the role fails and shows the tail of `make.log`. On the Debian family, it installs `coccinelle` and reruns the install, so DKMS generates the compatibility patch with a local `spatch`.
 - Coccinelle 1.3 (Debian 13, Ubuntu 26.04) builds DRBD. Coccinelle 1.1.1 (Debian 12, Ubuntu 22.04 and 24.04) might not.
+
+### `secure_boot`
+
+- `drbd_install` includes it before every install through `tasks/secure-boot.yml`. Callers can also use `tasks_from` to run that file before deploying.
+- LINBIT signs the prebuilt module packages with the key of the certificate in `files/`.
+- For DKMS the role creates the key at the path that DKMS signs with on each distribution, `/var/lib/shim-signed/mok/` on Ubuntu and `/var/lib/dkms/` elsewhere, with the CodeSigning extended key usage that newer kernels require.
+- The enrollment needs a confirmation on the console during the next boot, so the role fails after queueing and never reboots.
 
 ### `ktls_init`
 

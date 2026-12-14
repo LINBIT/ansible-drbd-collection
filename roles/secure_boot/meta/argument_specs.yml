@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: MIT
+---
+argument_specs:
+  main:
+    short_description: Enroll the key that signs the DRBD kernel module on nodes with Secure Boot
+    description:
+      - On a node with Secure Boot enabled, check that the key which signs the DRBD kernel module is
+        enrolled as a Machine Owner Key (MOK), and queue it for enrollment when it is not.
+      - The role reads the C(SecureBoot) EFI variable first. A node without Secure Boot changes nothing
+        and gets no C(mokutil).
+      - For the prebuilt module packages the key is the LINBIT certificate, which the role ships. With
+        O(secure_boot_dkms) it is the key DKMS signs its modules with. The role creates the key pair
+        when either file is missing, so DKMS signs the module with a key that is already enrolled.
+      - If the certificate is enrolled, the role continues.
+      - The role queues a certificate that is not enrolled with O(secure_boot_mok_password) and fails
+        with the next step. Confirm the enrollment on the console of the node during the next boot,
+        then run the role again.
+    options:
+      secure_boot_mok_password:
+        type: str
+        default: linbit
+        description:
+          - One-time password for the enrollment request, typed on the console of the node during the
+            next boot to confirm it.
+          - The default is simple on purpose, because a person still has to confirm the enrollment by
+            hand on the console of the node.
+          - An empty value prevents the role from queueing the request. The role still fails and reports
+            the certificate state.
+      secure_boot_mok_timeout:
+        type: int
+        default: 60
+        description:
+          - Seconds the console prompt of the next boot waits for a key press before it boots on and
+            drops the enrollment request. The firmware default is 10 seconds.
+          - Accepts 1 to 32767, or C(-1) to wait with no limit. The setting applies to the next boot only.
+      secure_boot_dkms:
+        type: bool
+        default: false
+        description:
+          - Enroll the key DKMS signs its modules with instead of the LINBIT certificate.
+          - The key is C(/var/lib/shim-signed/mok/MOK.priv) with the certificate C(MOK.der) on Ubuntu,
+            and C(/var/lib/dkms/mok.key) with C(mok.pub) elsewhere. The role creates the pair when either
+            file is missing, and keeps an existing pair.
+          - >-
+            The C(linbit.drbd.drbd_install) role sets it when it builds DRBD with DKMS. When you run this
+            role on its own, set it to match how DRBD gets installed: C(true) for C(drbd-dkms), which
+            C(drbd_install) uses by default on Debian, Ubuntu, Oracle Linux 9 and later, and Proxmox VE.
+      secure_boot_enroll:
+        type: bool
+        default: true
+        description:
+          - Set to C(false) to skip the role entirely, also where another role calls it, such as
+            C(linbit.drbd.drbd_install), which then installs DRBD without the check.
+          - For nodes whose module signing key you manage yourself, such as a company Machine Owner Key
+            that DKMS is set up to sign with.
