@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: MIT
+---
+bugfixes:
+  - >-
+    drbd_install - ``drbd_install_drbdproxy: true`` installs DRBD Proxy on a host where DRBD is already
+    installed. The role used to skip its install tasks there and report success without DRBD Proxy.

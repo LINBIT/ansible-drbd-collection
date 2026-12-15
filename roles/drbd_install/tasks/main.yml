@@ -25,6 +25,12 @@
     path: "{{ _drbd_install_drbdadm_path }}"
   register: _drbd_install_drbdadm_check
 
+- name: Check if DRBD Proxy is installed
+  ansible.builtin.stat:
+    path: /usr/sbin/drbd-proxy
+  when: drbd_install_drbdproxy | bool
+  register: _drbd_install_proxy_check
+
 - name: Check DRBD kernel module version
   ansible.builtin.slurp:
     src: /sys/module/drbd/version
@@ -54,6 +60,7 @@
       or _drbd_install_module_check.content is not defined
       or (_drbd_install_module_check.content | default('') | b64decode | trim) is match('^8\.')
       or (drbd_install_module_version | length > 0 and not _drbd_install_pin_installed)
+      or (drbd_install_drbdproxy | bool and not _drbd_install_proxy_check.stat.exists)
       or drbd_install_package_state != 'present'
       or drbd_install_force_reconfigure | bool
   block:
