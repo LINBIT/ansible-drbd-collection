@@ -42,8 +42,7 @@
       register: _ktls_init_system_ca
 
     - name: Update the system CA certificates (Debian)
-      ansible.builtin.command:
-        cmd: update-ca-certificates
+      ansible.builtin.command: update-ca-certificates
       when: _ktls_init_system_ca is changed  # noqa: no-handler
       changed_when: true
       notify: restart_tlshd
@@ -60,8 +59,7 @@
       register: _ktls_init_system_ca_removed
 
     - name: Update the system CA certificates after the removal (Debian)
-      ansible.builtin.command:
-        cmd: update-ca-certificates
+      ansible.builtin.command: update-ca-certificates
       when: _ktls_init_system_ca_removed is changed  # noqa: no-handler
       changed_when: true
       notify: restart_tlshd

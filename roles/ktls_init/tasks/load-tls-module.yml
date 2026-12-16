@@ -1,8 +1,7 @@
 # SPDX-License-Identifier: MIT
 ---
 - name: Check for the tls kernel module
-  ansible.builtin.command:
-    cmd: modprobe --dry-run tls
+  ansible.builtin.command: modprobe --dry-run tls
   register: _ktls_init_tls_module
   changed_when: false
   failed_when: false

@@ -42,27 +42,27 @@
 
 # ec_param_enc must follow the curve option - LibreSSL (macOS) defaults to explicit params
 - name: Generate the CA private key
-  ansible.builtin.command:
-    cmd: >-
-      openssl genpkey -algorithm EC
-      -pkeyopt ec_paramgen_curve:secp384r1 -pkeyopt ec_param_enc:named_curve
-      -out {{ _ktls_init_ca_dir | quote }}/ca.key
+  ansible.builtin.command: >-
+    openssl genpkey -algorithm EC
+    -pkeyopt ec_paramgen_curve:secp384r1 -pkeyopt ec_param_enc:named_curve
+    -out {{ (_ktls_init_ca_dir ~ '/ca.key') | quote }}
+  args:
     creates: "{{ _ktls_init_ca_dir }}/ca.key"
   run_once: true  # noqa: run-once[task]
   delegate_to: localhost
   become: false
 
 - name: Generate the self-signed CA certificate
-  ansible.builtin.command:
-    cmd: >-
-      openssl req -new -x509
-      -key {{ _ktls_init_ca_dir | quote }}/ca.key
-      -out {{ _ktls_init_ca_dir | quote }}/ca.crt
-      -days {{ _ktls_init_validity_days }} -sha384
-      -subj '/CN={{ _ktls_init_ca_name }}'
-      -addext basicConstraints=critical,CA:TRUE,pathlen:0
-      -addext keyUsage=critical,keyCertSign,cRLSign
-      -addext subjectKeyIdentifier=hash
+  ansible.builtin.command: >-
+    openssl req -new -x509
+    -key {{ (_ktls_init_ca_dir ~ '/ca.key') | quote }}
+    -out {{ (_ktls_init_ca_dir ~ '/ca.crt') | quote }}
+    -days {{ _ktls_init_validity_days }} -sha384
+    -subj '/CN={{ _ktls_init_ca_name }}'
+    -addext basicConstraints=critical,CA:TRUE,pathlen:0
+    -addext keyUsage=critical,keyCertSign,cRLSign
+    -addext subjectKeyIdentifier=hash
+  args:
     creates: "{{ _ktls_init_ca_dir }}/ca.crt"
   run_once: true  # noqa: run-once[task]
   delegate_to: localhost
@@ -90,11 +90,11 @@
   become: false
 
 - name: Generate the node private key on the control node
-  ansible.builtin.command:
-    cmd: >-
-      openssl genpkey -algorithm EC
-      -pkeyopt ec_paramgen_curve:prime256v1 -pkeyopt ec_param_enc:named_curve
-      -out {{ _ktls_init_node_local_dir | quote }}/tls.key
+  ansible.builtin.command: >-
+    openssl genpkey -algorithm EC
+    -pkeyopt ec_paramgen_curve:prime256v1 -pkeyopt ec_param_enc:named_curve
+    -out {{ (_ktls_init_node_local_dir ~ '/tls.key') | quote }}
+  args:
     creates: "{{ _ktls_init_node_local_dir }}/tls.key"
   register: _ktls_init_node_key
   delegate_to: localhost
@@ -116,10 +116,9 @@
   become: false
 
 - name: Verify the node certificate against the CA certificate
-  ansible.builtin.command:
-    cmd: >-
-      openssl verify -CAfile {{ _ktls_init_ca_dir | quote }}/ca.crt
-      {{ _ktls_init_node_local_dir | quote }}/tls.crt
+  ansible.builtin.command: >-
+    openssl verify -CAfile {{ (_ktls_init_ca_dir ~ '/ca.crt') | quote }}
+    {{ (_ktls_init_node_local_dir ~ '/tls.crt') | quote }}
   when: _ktls_init_cert.stat.exists
   register: _ktls_init_cert_verify
   changed_when: false
@@ -129,10 +128,9 @@
   become: false
 
 - name: Read the names in the node certificate
-  ansible.builtin.command:
-    cmd: >-
-      openssl x509 -noout -ext subjectAltName
-      -in {{ _ktls_init_node_local_dir | quote }}/tls.crt
+  ansible.builtin.command: >-
+    openssl x509 -noout -ext subjectAltName
+    -in {{ (_ktls_init_node_local_dir ~ '/tls.crt') | quote }}
   when: _ktls_init_cert.stat.exists
   register: _ktls_init_cert_names
   changed_when: false
@@ -179,15 +177,15 @@
 
 # One at a time, because every signature updates the CA serial file
 - name: Sign the node certificate with the CA on the control node
-  ansible.builtin.command:
-    cmd: >-
-      openssl x509 -req
-      -in {{ _ktls_init_node_local_dir | quote }}/tls.csr
-      -CA {{ _ktls_init_ca_dir | quote }}/ca.crt
-      -CAkey {{ _ktls_init_ca_dir | quote }}/ca.key -CAcreateserial
-      -out {{ _ktls_init_node_local_dir | quote }}/tls.crt
-      -days {{ _ktls_init_validity_days }} -sha384
-      -extfile {{ _ktls_init_node_local_dir | quote }}/tls.cnf -extensions v3_node
+  ansible.builtin.command: >-
+    openssl x509 -req
+    -in {{ (_ktls_init_node_local_dir ~ '/tls.csr') | quote }}
+    -CA {{ (_ktls_init_ca_dir ~ '/ca.crt') | quote }}
+    -CAkey {{ (_ktls_init_ca_dir ~ '/ca.key') | quote }} -CAcreateserial
+    -out {{ (_ktls_init_node_local_dir ~ '/tls.crt') | quote }}
+    -days {{ _ktls_init_validity_days }} -sha384
+    -extfile {{ (_ktls_init_node_local_dir ~ '/tls.cnf') | quote }} -extensions v3_node
+  args:
     creates: "{{ _ktls_init_node_local_dir }}/tls.crt"
   delegate_to: localhost
   become: false
