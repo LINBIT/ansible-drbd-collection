@@ -4,3 +4,5 @@ bugfixes:
   - >-
     drbd_install - check mode on a host without DRBD no longer fails at the DKMS check, the kernel
     module load, or the package lock, which all need the packages that check mode only simulates.
+    On the SUSE OS family, check mode now checks the install of the version that
+    ``drbd_install_module_version`` pins, instead of the newest module package.

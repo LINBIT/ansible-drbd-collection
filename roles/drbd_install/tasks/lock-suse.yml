@@ -5,6 +5,7 @@
     cmd: zypper locks
   register: _zypper_locks
   changed_when: false
+  check_mode: false
 
 - name: Lock DRBD module package version (Zypper)
   ansible.builtin.command:
