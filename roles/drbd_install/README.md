@@ -6,7 +6,8 @@ Set `drbd_install_package_state: latest` to upgrade DRBD packages on reruns.
 
 ## Requirements
 
-None.
+Check mode on a host whose LINBIT repository is not configured yet fails at the package install.
+A playbook that runs `linbit.common.customer_repo` or `linbit.common.public_repo` before this role should run it once without check mode, or skip this role while `linbit_repo_simulated` is true.
 
 ## Role variables
 
