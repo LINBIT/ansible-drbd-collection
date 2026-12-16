@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MIT
+---
+minor_changes:
+  - >-
+    drbd_install - task names end in the systems the task runs on: ``(EL)`` for the
+    Enterprise Linux family instead of ``(Red Hat family)``, and ``(Ubuntu 20.04)`` instead
+    of ``(Ubuntu Focal only)``. A ``--start-at-task`` run needs the new names.
