@@ -15,8 +15,7 @@
   block:
     - name: Refresh the APT cache (APT)
       ansible.builtin.apt:
-        update_cache: true
-        cache_valid_time: 3600
+        cache_valid_time: 86400
       check_mode: false
       changed_when: false
       register: _drbd_install_apt_cache
