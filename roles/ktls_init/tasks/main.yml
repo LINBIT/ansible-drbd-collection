@@ -37,6 +37,7 @@
   ansible.builtin.package:
     name: ktls-utils
     state: present
+    cache_valid_time: "{{ 86400 if ansible_facts['os_family'] | lower == 'debian' else omit }}"
   register: _ktls_init_package
   until: _ktls_init_package is succeeded
   retries: 3

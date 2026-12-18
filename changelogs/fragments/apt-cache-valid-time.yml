@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MIT
+---
+minor_changes:
+  - >-
+    drbd_install - on the Debian family, the package installs refresh the APT cache first when it is
+    older than a day, as DNF does with expired metadata.
+    Before, they used whatever package lists the node had, which on a new image can be empty or months old.

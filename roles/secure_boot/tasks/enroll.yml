@@ -4,6 +4,7 @@
   ansible.builtin.package:
     name: mokutil
     state: present
+    cache_valid_time: "{{ 86400 if ansible_facts['os_family'] | lower == 'debian' else omit }}"
   register: _secure_boot_mokutil
   until: _secure_boot_mokutil is succeeded
   retries: 3

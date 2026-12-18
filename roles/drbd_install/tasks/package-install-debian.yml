@@ -4,6 +4,7 @@
   ansible.builtin.apt:
     name: "{{ (drbd_install_prereqs + drbd_install_packages) | reject('falsy') | list }}"
     state: "{{ drbd_install_package_state }}"
+    cache_valid_time: 86400
     allow_downgrade: true
   environment:
     SPAAS: "{{ drbd_install_spaas | bool | string | lower }}"

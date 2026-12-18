@@ -36,6 +36,7 @@
     - name: Install coccinelle so the DKMS build can run spatch locally
       ansible.builtin.apt:
         name: coccinelle
+        cache_valid_time: 86400
       register: _drbd_install_coccinelle_result
       until: _drbd_install_coccinelle_result is succeeded
       retries: 3
